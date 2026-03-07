@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: 'http://localhost:5000/api', // Update in production or env
+    baseURL: 'https://tetherx-final.onrender.com/api', // Update in production or env
     withCredentials: true,
     headers: {
         'Content-Type': 'application/json'
