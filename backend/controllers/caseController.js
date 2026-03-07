@@ -61,6 +61,18 @@ export const createCase = async (req, res) => {
 
 }
 
+// GET USER SPECIFIC CASES
+export const getUserCases = async (req, res) => {
+  try {
+    const cases = await Case.find({ patientId: req.user.id })
+      .populate("prescription.doctorId", "name specialization")
+      .sort({ createdAt: -1 })
+    res.json(cases)
+  } catch (err) {
+    res.status(500).json({ message: "Server Error" })
+  }
+}
+
 
 
 // GET ALL PENDING CASES (TRIAGE ORDER)

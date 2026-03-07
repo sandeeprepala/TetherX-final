@@ -55,35 +55,33 @@ export const createRequest = async (req, res) => {
 // =============================
 export const approveStage = async (req, res) => {
   try {
-    const { requestId, department } = req.body;
+    const { requestId } = req.body;
     const { role, id } = req.user;
 
-    // Allowed roles (normalized to lowercase for easier check)
-    const allowedRoles = ["doctor", "billing", "lab", "pharmacy", "insurance", "admin"];
+    // Allowed roles (normalized to lowercase)
+    const staffDepts = ["billing", "lab", "pharmacy", "insurance", "admin"];
     const normalizedRole = role.toLowerCase();
-    if (!allowedRoles.includes(normalizedRole))
+    const isDoctor = normalizedRole === "doctor";
+    const isStaff = staffDepts.includes(normalizedRole);
+
+    if (!isDoctor && !isStaff)
       return res.status(403).json("Only authorized personnel can approve stages");
 
-    // Fetch user based on role
-    let person;
+    // Fetch person for actedBy name
     let actedBy;
-
-    if (normalizedRole === "doctor") {
-      person = await Doctor.findById(id);
-      if (!person)
-        return res.status(404).json("Doctor not found");
+    if (isDoctor) {
+      const person = await Doctor.findById(id);
+      if (!person) return res.status(404).json("Doctor not found");
       actedBy = person.doctorName || person.name;
     } else {
-      person = await Staff.findById(id);
-      if (!person)
-        return res.status(404).json("Staff member not found");
+      const person = await Staff.findById(id);
+      if (!person) return res.status(404).json("Staff member not found");
       actedBy = person.name;
     }
 
     // Fetch request
     const request = await Request.findById(requestId);
-    if (!request)
-      return res.status(404).json("Request not found");
+    if (!request) return res.status(404).json("Request not found");
 
     // Get current stage
     const currentStage = await RequestStage.findOne({
@@ -91,12 +89,11 @@ export const approveStage = async (req, res) => {
       order: request.currentStageIndex
     });
 
-    if (!currentStage)
-      return res.status(404).json("Stage not found");
+    if (!currentStage) return res.status(404).json("Stage not found");
 
-    // Validate department sequence (normalized case check)
-    if (currentStage.department.toLowerCase() !== department.toLowerCase())
-      return res.status(403).json("Previous stage not approved yet");
+    // Validate: the acting person's role must match the current stage department
+    if (currentStage.department.toLowerCase() !== normalizedRole)
+      return res.status(403).json(`This stage requires ${currentStage.department}, but you are ${normalizedRole}`);
 
     // Approve stage
     currentStage.approved = true;
@@ -106,14 +103,8 @@ export const approveStage = async (req, res) => {
 
     // Move to next stage
     request.currentStageIndex += 1;
-
     const totalStages = await RequestStage.countDocuments({ requestId });
-
-    request.status =
-      request.currentStageIndex >= totalStages
-        ? "Completed"
-        : "In Progress";
-
+    request.status = request.currentStageIndex > totalStages ? "Completed" : "In Progress";
     await request.save();
 
     res.json("Stage Approved");
@@ -155,6 +146,9 @@ export const getRequestStatus = async (req, res) => {
 export const getRequestsForUser = async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Hotfix: update legacy requests where currentStageIndex is 0
+    await Request.updateMany({ currentStageIndex: 0 }, { $set: { currentStageIndex: 1 } });
 
     // Try patient
     let user = await User.findById(id);
@@ -258,6 +252,19 @@ export const getRequestsForUser = async (req, res) => {
 
   } catch (err) {
     console.error("Get Requests For User Error:", err);
+    res.status(500).json(err);
+  }
+};
+
+// =============================
+// GET ALL TEMPLATES
+// =============================
+export const getTemplates = async (req, res) => {
+  try {
+    const templates = await WorkflowTemplate.find();
+    res.json(templates);
+  } catch (err) {
+    console.error("Get Templates Error:", err);
     res.status(500).json(err);
   }
 };

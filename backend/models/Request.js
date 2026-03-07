@@ -5,7 +5,7 @@ const requestSchema = new mongoose.Schema({
   workflowType: String,
   currentStageIndex: {
     type: Number,
-    default: 0
+    default: 1
   },
   status: {
     type: String,

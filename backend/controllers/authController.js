@@ -2,10 +2,11 @@ import bcrypt from "bcryptjs"
 import jwt from "jsonwebtoken"
 import User from "../models/User.js"
 import Doctor from "../models/Doctor.js"
+import Staff from "../models/Staff.js"
 
 export const registerUser = async (req, res) => {
   try {
-    const { name, phone, password, age, gender, role, specialization, experience } = req.body
+    const { name, phone, password, age, gender, role, specialization, experience, department } = req.body
     const hash = await bcrypt.hash(password, 10)
 
     let profile;
@@ -17,7 +18,15 @@ export const registerUser = async (req, res) => {
         specialization,
         experience
       })
+    } else if (role === 'staff' || role === 'admin') {
+      profile = await Staff.create({
+        name,
+        phone,
+        password: hash,
+        role: role === 'admin' ? 'Admin' : (department || 'Lab') // Fallback if dept missing
+      })
     } else {
+      // It's a patient
       profile = await User.create({
         name,
         phone,
@@ -27,7 +36,10 @@ export const registerUser = async (req, res) => {
       })
     }
 
-    const token = jwt.sign({ id: profile._id, role }, process.env.JWT_SECRET)
+    // For staff, use the actual department as role in token (e.g. 'Billing', 'Lab')
+    const tokenRole = (role === 'staff' || role === 'admin') ? profile.role.toLowerCase() : role;
+
+    const token = jwt.sign({ id: profile._id, role: tokenRole }, process.env.JWT_SECRET)
 
     res.cookie("token", token, {
       httpOnly: true,
@@ -38,7 +50,8 @@ export const registerUser = async (req, res) => {
 
     return res.status(201).json({
       message: "User registered successfully",
-      role: profile.role || role,
+      id: profile._id,
+      role: tokenRole,
       name: profile.name
     })
   } catch (err) {
@@ -53,6 +66,8 @@ export const loginUser = async (req, res) => {
   let profile
   if (role === 'doctor') {
     profile = await Doctor.findOne({ phone })
+  } else if (role === 'staff' || role === 'admin') {
+    profile = await Staff.findOne({ phone })
   } else {
     profile = await User.findOne({ phone })
   }
@@ -66,7 +81,10 @@ export const loginUser = async (req, res) => {
     return res.status(400).json({ message: "Invalid password" })
   }
 
-  const token = jwt.sign({ id: profile._id, role }, process.env.JWT_SECRET)
+  // For staff, use the actual department as role in token (e.g. 'Billing', 'Lab')
+  const tokenRole = (role === 'staff' || role === 'admin') ? profile.role.toLowerCase() : role;
+
+  const token = jwt.sign({ id: profile._id, role: tokenRole }, process.env.JWT_SECRET)
 
   res.cookie("token", token, {
     httpOnly: true,
@@ -75,7 +93,7 @@ export const loginUser = async (req, res) => {
     maxAge: 24 * 60 * 60 * 1000 // 1 day
   })
 
-  res.json({ role, name: profile.name })
+  res.json({ id: profile._id, role: tokenRole, name: profile.name })
 }
 
 export const logoutUser = (req, res) => {

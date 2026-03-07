@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 const staffSchema = new mongoose.Schema({
   name: String,
+  phone: String,
   role: {
     type: String,
     enum: ["Billing", "Lab", "Pharmacy", "Insurance", "Admin"],

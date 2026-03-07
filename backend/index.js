@@ -10,6 +10,7 @@ import caseRoutes from "./routes/caseRoutes.js"
 import workflowRoutes from "./routes/workflowRoutes.js"
 import requestRoutes from "./routes/requestRoutes.js"
 import adminRoutes from "./routes/adminRoutes.js"
+import aiRoutes from "./routes/aiRoutes.js"
 
 dotenv.config()
 
@@ -28,11 +29,13 @@ app.use("/api/auth", authRoutes)
 
 app.use("/api/cases", caseRoutes)
 
-app.use("/workflow", workflowRoutes)
+app.use("/api/workflow", workflowRoutes)
 
-app.use("/request", requestRoutes)
+app.use("/api/request", requestRoutes)
 
-app.use("/admin", adminRoutes)
+app.use("/api/admin", adminRoutes)
+
+app.use("/api/ai", aiRoutes)
 
 app.get("/", (req, res) => {
   res.send("AI Triage API Running")
