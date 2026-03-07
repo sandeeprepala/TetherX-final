@@ -17,9 +17,10 @@ dotenv.config()
 const app = express()
 
 app.use(cors({
-  origin: "http://localhost:5173", // Standard Vite port
+  origin: "https://tetherxfinall.vercel.app", // Standard Vite port
   credentials: true
 }))
+
 app.use(express.json())
 app.use(cookieParser())
 
